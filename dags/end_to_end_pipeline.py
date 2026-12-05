@@ -1,14 +1,11 @@
 """
 End-to-end Airflow DAG orchestrating the complete ELT pipeline:
-1. Bronze (Raw Ingestion):
-   - dbt seed: Ingest company and sector CSVs (raw_companies, raw_sectors)
-   - Python: Ingest EMTA revenue and employee count data (raw_emta_data)
-2. Silver (Transformation / Staging & Intermediate):
+1. Silver (Transformation / Staging & Intermediate):
    - dbt run staging_models (views in public_staging)
    - dbt run intermediate_models (views in public_staging)
-3. Gold (Analytical Dimensional Model / Marts):
+2. Gold (Analytical Dimensional Model / Marts):
    - dbt run mart_models (tables in public_dwh: star schema)
-4. Quality & Governance:
+3. Quality & Governance:
    - dbt test (runs schema and data tests)
 """
 
