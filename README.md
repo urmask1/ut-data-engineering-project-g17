@@ -42,6 +42,12 @@ by docker Airflow web UI will take a bit more time on first start
 since it is waiting for airflow-init to run its commands in the 
 background (migrates metadata database and creates admin user).
 
+**NB!** One time task:
+On first run you also need to download and install package deps to dbt docker for dbt pipeline actions to work via Airfow.
+```
+docker compose exec dbt dbt deps   # download and install deps
+```
+
 For stopping the services:
 ```
 docker compose down
@@ -75,6 +81,17 @@ in your `.env` file.
 | project-db | host `localhost`, port `5434`       | project_user / project_pass |
 | airflow-db | host `localhost`, port `5435`       | airflow / airflow           |
 
+## Connecting to project-db via pgAdmin
+To create connection to project-db instance using pgAdmin interface (or any other db management interface) use 
+following details (default credentials are used as an example, use whatever credentials you have set in your `.env` file):
+```
+host: project-db
+port: 5432
+database: project_db
+username: project_user
+password: project_pass
+```
+
 ## PostgreSQL
 Run in docker container named `project-db`.
 In file `scripts/create_tables.sql` commands for creating schema(s) and table(s) needed
@@ -100,19 +117,6 @@ and upserts them into raw_procurements_data table in public_raw schema, one row 
     1) `docker compose exec project-db psql -c "DROP TABLE IF EXISTS public_raw.raw_procurements_data CASCADE;"`
     2) `docker compose exec project-db psql -f /docker-entrypoint-initdb.d/01_create_tables.sql`
 
-## dbt
-
-Dbt needs a package so first step we need to download it to dbt docker. One time task
- 1) docker exec -it dbt bash - avab dbt bashi akna. 
- 2) dbt deps - laeb alla package
-
-# Following should move to Airflow tasks
-In dbt folder run 
- 1) docker compose exec dbt dbt run --selector staging_models
- 2) docker compose exec dbt dbt run --selector intermediate_models
- 3) docker compose exec dbt dbt run --selector mart_models
- 4) docker compose exec dbt dbt test
-
 ## Analytical queries (business questions)
 
 The five business questions are answered in [`02_demo_queries.sql`](02_demo_queries.sql), written
@@ -126,20 +130,30 @@ against the gold star schema in `public_dwh` (real SQL version of `02_demo_queri
 | Q4 | To what extent are won procurements EU co-funded? | EU-funded share of contracts and of contract value |
 | Q5 | Can recently established companies win procurements? | contracts signed < 12 months after registration |
 
-**Sector vs. field.** Every query groups by both:
+### Sector vs. field
+Every query groups by both:
 * *sector* = EMTAK section from EMTA data (`dim_sector.sector_name`, e.g. `INFO JA SIDE`)
 * *field* = detailed EMTAK activity from the business registry (`dim_field.field_name`)
 
 Both are linked to companies through `dim_company.sector_id` and `dim_company.field_id`.
 
-**How to run**
+### How to run
+You can run via DB management tool/iterface you are using or you can run directly via command line as shown below.
+
+When in Linux shell:
 ```
 docker compose exec -T project-db psql < queries/02_demo_queries.sql
 ```
+
+When in Windows powershell:
+```
+cmd /c "docker compose exec -T project-db psql < .\queries\02_demo_queries.sql"
+```
+
 * Save the output to a file: add `> results.txt` to the end of the command.
 * Save the output as CSV: use `psql --csv` and `> results.csv`.
 
-**Interpretation notes**
+### Interpretation notes
 * Q1: a contract's full value counts in its signing year, so the rate can exceed 100 % for multi-year
   contracts. Procurement data starts in 2023-06, so 2023 is understated.
 * Q2: averages per reported quarter keep the partial current year comparable with full years.
