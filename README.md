@@ -112,3 +112,40 @@ In dbt folder run
  2) docker compose exec dbt dbt run --selector intermediate_models
  3) docker compose exec dbt dbt run --selector mart_models
  4) docker compose exec dbt dbt test
+
+## Analytical queries (business questions)
+
+The five business questions are answered in [`02_demo_queries.sql`](02_demo_queries.sql), written
+against the gold star schema in `public_dwh` (real SQL version of `02_demo_queries_pseudocode.sql`).
+
+| # | Business question | Core measure |
+|---|-------------------|--------------|
+| Q1 | Which sectors and fields depend the most on public procurement? | awarded procurement amount / declared turnover, per year |
+| Q2 | Where is turnover rising while employees fall (efficiency gain), and where the opposite (efficiency loss)? | quarter-over-quarter change in revenue and employees, like-for-like per company |
+| Q3 | Are procurements won by companies with no employees or no prior activity? | share of contract value won by "anomalous" winners |
+| Q4 | To what extent are won procurements EU co-funded? | EU-funded share of contracts and of contract value |
+| Q5 | Can recently established companies win procurements? | contracts signed < 12 months after registration |
+
+**Sector vs. field.** Every query groups by both:
+* *sector* = EMTAK section from EMTA data (`dim_sector.sector_name`, e.g. `INFO JA SIDE`)
+* *field* = detailed EMTAK activity from the business registry (`dim_field.field_name`)
+
+Both are linked to companies through `dim_company.sector_id` and `dim_company.field_id`.
+
+**How to run**
+```
+docker compose exec -T project-db psql < queries/02_demo_queries.sql
+```
+* Save the output to a file: add `> results.txt` to the end of the command.
+* Save the output as CSV: use `psql --csv` and `> results.csv`.
+
+**Interpretation notes**
+* Q1: a contract's full value counts in its signing year, so the rate can exceed 100 % for multi-year
+  contracts. Procurement data starts in 2023-06, so 2023 is understated.
+* Q2: averages per reported quarter keep the partial current year comparable with full years.
+* Q3: a win is flagged if the winner had 0 employees in the award quarter (a missing EMTA record counts
+  as 0), or had no quarter with revenue > 0 before it. EMTA data starts in 2022, so "no prior activity"
+  only looks back to 2022. Flags are a risk signal to look into, not proof of wrongdoing.
+* Q4: contracts where the EU flag was not reported are counted in `funding_not_reported`.
+* Sector `Teadmata` (unknown) means the company has no EMTA data.
+* Q1, Q3, Q4 and Q5 show the top 25 rows. Remove `LIMIT 25` to see all rows.
